@@ -9,6 +9,8 @@ const IBM_PLEX_MONO_STYLESHEET =
   'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap';
 const BRICOLAGE_STYLESHEET =
   'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap';
+const CAVEAT_STYLESHEET =
+  'https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&display=swap';
 
 export default function Root({ children }: PropsWithChildren) {
   return (
@@ -31,6 +33,7 @@ export default function Root({ children }: PropsWithChildren) {
         <link id="work-sans-font" rel="stylesheet" href={WORK_SANS_STYLESHEET} />
         <link id="ibm-plex-mono-font" rel="stylesheet" href={IBM_PLEX_MONO_STYLESHEET} />
         <link id="bricolage-grotesque-font" rel="stylesheet" href={BRICOLAGE_STYLESHEET} />
+        <link id="caveat-font" rel="stylesheet" href={CAVEAT_STYLESHEET} />
         <ScrollViewStyleReset />
         <style>{`html, body { background-color: #141821; }`}</style>
       </head>

@@ -167,9 +167,15 @@ async function buildFetchedFromDoc(
   }
 
   try {
-    const extracted = await extractFullArticle(base);
+    const targetForExtraction = trimmedCustom
+      ? { ...base, alternate_urls: [] }
+      : base;
+    const extracted = await extractFullArticle(targetForExtraction);
     if (extracted.fullText.trim().length > 0) {
-      return extracted;
+      return {
+        ...extracted,
+        alternate_urls: remainingAlts,
+      };
     }
   } catch {
     // Fall back to summary if source URL cannot be scraped live
@@ -282,11 +288,14 @@ export async function handleRegenerate(
     );
 
     if (customSourceUrl || body.tryAlternateSource) {
+      const photoUpdated = Boolean(
+        fetched.imageUrl && fetched.imageUrl !== articleDoc.image_url
+      );
       emitProgress(
         'Agent 1 · Extractor',
         fetched.usedFallbackSnippet
           ? 'Could not extract full text from that URL — using fallback snippet.'
-          : `Extracted full text from ${fetched.link}`,
+          : `Extracted full text${photoUpdated ? ' & updated photo' : ''} from ${fetched.link}`,
         fetched.usedFallbackSnippet ? 'warn' : 'done'
       );
     }
@@ -446,6 +455,7 @@ export async function handleRegenerate(
         ai_headline: articleDoc.ai_headline,
         ai_summary: articleDoc.ai_summary,
         ai_explanation: articleDoc.ai_explanation || '',
+        image_url: articleDoc.image_url ?? null,
         scores: articleDoc.scores || {
           accuracy: articleDoc.confidence_score,
           neutrality: articleDoc.confidence_score,
@@ -468,6 +478,7 @@ export async function handleRegenerate(
         ...(customSourceUrl || body.tryAlternateSource
           ? {
               original_url: fetched.link,
+              image_url: fetched.imageUrl ?? null,
               source_text: fetched.fullText,
               source_names: fetched.source_names,
               alternate_urls: fetched.alternate_urls,

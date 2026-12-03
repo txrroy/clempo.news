@@ -1,5 +1,9 @@
 import { getTopicVisual } from '@/config/topicConfig';
-import { Fonts, getNewsFontStyle } from '@/constants/theme';
+import {
+  Fonts,
+  getHandwritingFontStyle,
+  getNewsFontStyle,
+} from '@/constants/theme';
 import {
   formatEditionDate,
   getSourceLabel,
@@ -47,6 +51,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { BookmarkIcon } from './BookmarkIcon';
 import { ThumbIcon } from './ThumbIcon';
 import { CoverPatternArt, TopicPatternBanner } from './TopicPatternBanner';
@@ -522,39 +527,43 @@ function EditionCoverContent({
   const swipeCueContent = (
     <View
       style={{
-        flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 8,
-        backgroundColor: '#1C1917',
-        paddingVertical: compact ? 13 : 15,
-        paddingHorizontal: compact ? 24 : 28,
-        borderRadius: 999,
-        shadowColor: '#1C1917',
-        shadowOpacity: 0.16,
-        shadowRadius: 12,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 3,
+        gap: compact ? 2 : 4,
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        transform: [{ rotate: '-2.5deg' }],
       }}
     >
-      <Text
-        style={{
-          ...sansStyle,
-          fontSize: scaleFont(17, fontScale),
-          fontWeight: '700',
-          color: '#FAF9F6',
-          lineHeight: scaleFont(20, fontScale),
-        }}
+      <Svg
+        width={compact ? 36 : 42}
+        height={compact ? 42 : 48}
+        viewBox="0 0 44 50"
+        fill="none"
       >
-        ↑
-      </Text>
+        {/* Hand-drawn upward sweeping stem */}
+        <Path
+          d="M25 46 C 17 34, 15 21, 22 6"
+          stroke="#0F766E"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        />
+        {/* Hand-drawn open arrowhead */}
+        <Path
+          d="M12.5 14.5 C 16.5 11, 19.5 8, 22 5.5 C 24.5 9, 27.5 12.5, 31.5 15.5"
+          stroke="#0F766E"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
       <Text
         style={{
-          ...sansStyle,
-          fontSize: scaleFont(16, fontScale),
-          fontWeight: '600',
-          color: '#FAF9F6',
-          letterSpacing: -0.1,
+          ...getHandwritingFontStyle('700'),
+          fontSize: scaleFont(compact ? 34 : 40, fontScale),
+          lineHeight: scaleFont(compact ? 38 : 44, fontScale),
+          color: '#1C1917',
+          textAlign: 'center',
         }}
       >
         Swipe up to read
@@ -3268,16 +3277,16 @@ export function SwipeCardDeck({
                       paddingBottom: 16,
                     }}
                   >
-                    <View
-                      style={{
-                        width: 92,
-                        height: 92,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginBottom: 14,
-                        position: 'relative',
-                      }}
-                    >
+                      <View
+                        style={{
+                          width: 92,
+                          height: 92,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginBottom: isCompactHeight ? 8 : 12,
+                          position: 'relative',
+                        }}
+                      >
                       <View
                         style={{
                           position: 'absolute',
@@ -3393,6 +3402,49 @@ export function SwipeCardDeck({
                       >
                         {subtitleText}
                       </Text>
+                    ) : null}
+
+                    {!activeTopic ? (
+                      <View
+                        style={{
+                          alignItems: 'center',
+                          marginTop: isCompactHeight ? 14 : 20,
+                          transform: [{ rotate: '-2deg' }],
+                        }}
+                      >
+                        <Text
+                          style={{
+                            ...getHandwritingFontStyle('700'),
+                            fontSize: scaleFont(
+                              isCompactHeight ? 32 : 38,
+                              fontScale
+                            ),
+                            lineHeight: scaleFont(
+                              isCompactHeight ? 36 : 42,
+                              fontScale
+                            ),
+                            color: '#1C1917',
+                            textAlign: 'center',
+                          }}
+                        >
+                          See you tomorrow
+                        </Text>
+                        <Svg
+                          width={isCompactHeight ? 136 : 160}
+                          height={12}
+                          viewBox="0 0 160 12"
+                          fill="none"
+                          style={{ marginTop: -2 }}
+                        >
+                          <Path
+                            d="M6 8.5 C 46 3, 110 2.5, 154 7.5"
+                            stroke="#0F766E"
+                            strokeWidth={2.4}
+                            strokeLinecap="round"
+                            opacity={0.85}
+                          />
+                        </Svg>
+                      </View>
                     ) : null}
                   </View>
 

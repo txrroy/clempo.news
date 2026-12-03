@@ -323,7 +323,6 @@ function StoryDetailContent({
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [showCustomSteer, setShowCustomSteer] = useState(false);
-  const [showProvideSource, setShowProvideSource] = useState(false);
   const [customSourceUrl, setCustomSourceUrl] = useState('');
   const [regenLevel, setRegenLevel] = useState<ReadingLevel>(
     (article.instructions_snapshot?.reading_level as ReadingLevel) || 'grade 6'
@@ -339,7 +338,8 @@ function StoryDetailContent({
   const [activeGoal, setActiveGoal] = useState<string | null>(null);
 
   const { width: windowWidth } = useWindowDimensions();
-  const isWideSplit = windowWidth >= 900;
+  const isThreeCol = windowWidth >= 1024;
+  const centerColWidth = windowWidth >= 1240 ? 380 : 340;
 
   const [localSourceChecked, setLocalSourceChecked] = useState(
     Boolean(article.source_checked)
@@ -639,10 +639,28 @@ function StoryDetailContent({
     }
   };
 
+  const trimmedCustomSourceUrl = customSourceUrl.trim();
+  const isValidCustomSourceUrl =
+    trimmedCustomSourceUrl.startsWith('http://') ||
+    trimmedCustomSourceUrl.startsWith('https://');
+
+  const handleSubmitCustomSource = () => {
+    if (busyAction !== null || !isValidCustomSourceUrl) return;
+    void handleRunAgentAction({
+      customSourceUrl: trimmedCustomSourceUrl,
+      redirectInstructions:
+        'Extract the full article from the editor-provided source URL and rewrite/verify all claims strictly against it.',
+    });
+  };
+
   const handleAcceptRegenerated = async () => {
     if (!regenPreview) return;
     setBusyAction('accept-regen');
     setFeedback(null);
+    const photoUpdated = Boolean(
+      regenPreview.after.image_url &&
+        regenPreview.after.image_url !== article.image_url
+    );
     try {
       await acceptRegeneratedDraft(article.id, regenPreview, article);
       setHeadline(regenPreview.after.ai_headline);
@@ -651,7 +669,12 @@ function StoryDetailContent({
       setLiveSteps([]);
       setActiveGoal(null);
       setRegenRedirect('');
-      setFeedback('Updated draft & verification applied.');
+      setCustomSourceUrl('');
+      setFeedback(
+        photoUpdated
+          ? 'Updated draft, photo & verification applied.'
+          : 'Updated draft & verification applied.'
+      );
     } catch (err) {
       setFeedback(
         err instanceof Error
@@ -673,9 +696,16 @@ function StoryDetailContent({
           borderBottomColor: V3_COLORS.border,
           paddingHorizontal: V3_SPACE.xxl,
           paddingVertical: V3_SPACE.md,
-          gap: V3_SPACE.sm,
         }}
       >
+        <View
+          style={{
+            maxWidth: 1520,
+            width: '100%',
+            alignSelf: 'center',
+            gap: V3_SPACE.sm,
+          }}
+        >
         <View
           style={{
             flexDirection: 'row',
@@ -824,13 +854,14 @@ function StoryDetailContent({
             </V3Text>
           </Pressable>
         ) : null}
+        </View>
       </View>
 
       {/* Main Scrollable Workspace */}
       <ScrollView
         style={{ flex: 1, minHeight: 0 }}
         contentContainerStyle={{
-          maxWidth: 1240,
+          maxWidth: 1520,
           width: '100%',
           alignSelf: 'center',
           paddingHorizontal: V3_SPACE.xxl,
@@ -840,17 +871,98 @@ function StoryDetailContent({
       >
         <View
           style={{
-            flexDirection: isWideSplit ? 'row' : 'column',
+            flexDirection: isThreeCol ? 'row' : 'column',
             alignItems: 'flex-start',
             gap: V3_SPACE.xl,
           }}
         >
-          {/* LEFT COLUMN: Mobile News Card (Front + HR + Back, no flipping) */}
+          {/* LEFT COLUMN: Source Text */}
           <View
             style={{
-              width: isWideSplit ? 380 : '100%',
-              maxWidth: isWideSplit ? 380 : 480,
-              alignSelf: isWideSplit ? 'flex-start' : 'center',
+              flex: isThreeCol ? 1 : undefined,
+              minWidth: 0,
+              width: isThreeCol ? undefined : '100%',
+              gap: V3_SPACE.md,
+            }}
+          >
+            {/* Source Text Card */}
+            <V3Card variant="outlined" padding="lg" style={{ gap: V3_SPACE.md }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: V3_SPACE.xs,
+                }}
+              >
+                <V3Text role="kicker">SOURCE TEXT</V3Text>
+                <V3Text role="mono" tone="subtle">
+                  {snippetUnverified
+                    ? 'FALLBACK RSS SNIPPET'
+                    : 'EXTRACTED PUBLISHER TEXT'}
+                </V3Text>
+              </View>
+
+              <V3Rule />
+
+              {activeMapping?.status === 'unsupported' ? (
+                <V3Text role="body" tone="danger" weight="600">
+                  No direct quote found in the source text for the selected
+                  sentence.
+                </V3Text>
+              ) : null}
+
+              <ScrollView
+                showsVerticalScrollIndicator
+                nestedScrollEnabled
+                style={{ maxHeight: isThreeCol ? 680 : 380 }}
+                contentContainerStyle={{
+                  gap: V3_SPACE.sm,
+                  paddingRight: V3_SPACE.sm,
+                }}
+              >
+                {sourceSegments.length === 0 ? (
+                  <V3Text role="body" tone="muted">
+                    No source text stored for this story. Click &ldquo;Open
+                    source ↗&rdquo; above to read the original article.
+                  </V3Text>
+                ) : (
+                  sourceSegments.map((seg, idx) => (
+                    <View
+                      key={idx}
+                      style={{
+                        paddingHorizontal: seg.highlighted ? V3_SPACE.md : 0,
+                        paddingVertical: seg.highlighted ? V3_SPACE.xs : 0,
+                        backgroundColor: seg.highlighted
+                          ? V3_COLORS.accentSoft
+                          : 'transparent',
+                        borderLeftWidth: seg.highlighted ? 2 : 0,
+                        borderLeftColor: seg.highlighted
+                          ? V3_COLORS.accent
+                          : 'transparent',
+                      }}
+                    >
+                      <V3Text
+                        role="body"
+                        weight={seg.highlighted ? '600' : '400'}
+                        tone={seg.highlighted ? 'ink' : 'muted'}
+                      >
+                        {seg.text}
+                      </V3Text>
+                    </View>
+                  ))
+                )}
+              </ScrollView>
+            </V3Card>
+          </View>
+
+          {/* CENTER COLUMN: Mobile News Card Preview (Front + HR + Back, no flipping) */}
+          <View
+            style={{
+              width: isThreeCol ? centerColWidth : '100%',
+              maxWidth: isThreeCol ? centerColWidth : 480,
+              alignSelf: isThreeCol ? 'flex-start' : 'center',
               backgroundColor: V3_COLORS.surface,
               borderRadius: 20,
               borderWidth: 1,
@@ -1038,12 +1150,20 @@ function StoryDetailContent({
             </View>
           </View>
 
-          {/* RIGHT COLUMN: Everything Else (Triage, Source Text, Verifier Checks, Revisions) */}
-          <View style={{ flex: 1, minWidth: 0, width: '100%', gap: V3_SPACE.lg }}>
+          {/* RIGHT COLUMN: Triage, Verifier Checks, and Revision History */}
+          <View
+            style={{
+              flex: isThreeCol ? 1 : undefined,
+              minWidth: 0,
+              width: isThreeCol ? undefined : '100%',
+              gap: V3_SPACE.md,
+            }}
+          >
 
         {/* 2. Triage Strip & Live Agent Actions (Filled well, never nested cards) */}
         <V3Card
           variant="filled"
+          padding="lg"
           style={{
             backgroundColor: V3_COLORS.surfaceWell,
             gap: V3_SPACE.md,
@@ -1053,12 +1173,12 @@ function StoryDetailContent({
             style={{
               flexDirection: 'row',
               flexWrap: 'wrap',
-              alignItems: 'center',
+              alignItems: 'flex-start',
               justifyContent: 'space-between',
               gap: V3_SPACE.md,
             }}
           >
-            <View style={{ flex: 1, minWidth: 260, gap: V3_SPACE.xs }}>
+            <View style={{ flex: 1, minWidth: 200, gap: V3_SPACE.xs }}>
               <V3Text
                 role="kicker"
                 tone={
@@ -1126,15 +1246,6 @@ function StoryDetailContent({
                       }
                     />
                   )}
-                  <V3Button
-                    label={
-                      showProvideSource ? 'Hide source input ▲' : 'Provide better source'
-                    }
-                    variant="outline"
-                    size="sm"
-                    disabled={busyAction !== null}
-                    onPress={() => setShowProvideSource((v) => !v)}
-                  />
                 </>
               ) : (
                 <>
@@ -1219,59 +1330,68 @@ function StoryDetailContent({
               style={{
                 paddingHorizontal: V3_SPACE.md,
                 paddingVertical: V3_SPACE.sm,
-                borderRadius: V3_RADII.control,
-                backgroundColor: V3_COLORS.surface,
-                borderWidth: 1,
-                borderColor: V3_COLORS.border,
+                borderLeftWidth: 3,
+                borderLeftColor: /unavailable|failed|error|econnrefused/i.test(
+                  feedback
+                )
+                  ? V3_COLORS.danger
+                  : V3_COLORS.accent,
+                backgroundColor: /unavailable|failed|error|econnrefused/i.test(
+                  feedback
+                )
+                  ? V3_COLORS.dangerSoft
+                  : V3_COLORS.surface,
               }}
             >
-              <V3Text role="mono" tone="ink">
+              <V3Text
+                role="mono"
+                tone={
+                  /unavailable|failed|error|econnrefused/i.test(feedback)
+                    ? 'danger'
+                    : 'ink'
+                }
+              >
                 {feedback}
               </V3Text>
             </View>
           ) : null}
 
-          {showProvideSource ? (
-            <View style={{ gap: V3_SPACE.sm }}>
-              <V3Rule />
-              <V3Text role="kicker">PROVIDE BETTER SOURCE URL</V3Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: V3_SPACE.sm,
-                }}
-              >
-                <View style={{ flex: 1, minWidth: 240 }}>
-                  <V3Input
-                    value={customSourceUrl}
-                    onChangeText={setCustomSourceUrl}
-                    placeholder="https://..."
-                  />
-                </View>
-                <V3Button
-                  label={
-                    busyAction === 'regen'
-                      ? 'Verifying...'
-                      : 'Verify with source'
-                  }
-                  variant="dark"
-                  size="sm"
-                  disabled={
-                    busyAction !== null || !customSourceUrl.trim().startsWith('http')
-                  }
-                  onPress={() =>
-                    void handleRunAgentAction({
-                      customSourceUrl: customSourceUrl.trim(),
-                      redirectInstructions:
-                        'Extract the full article from the editor-provided source URL and rewrite/verify all claims strictly against it.',
-                    })
-                  }
+          <View style={{ gap: V3_SPACE.xs }}>
+            <V3Rule />
+            <V3Text role="kicker" tone="muted">
+              ALTERNATE SOURCE · RE-SUMMARIZE &amp; UPDATE PHOTO
+            </V3Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: V3_SPACE.sm,
+              }}
+            >
+              <View style={{ flex: 1, minWidth: 180 }}>
+                <V3Input
+                  value={customSourceUrl}
+                  onChangeText={setCustomSourceUrl}
+                  placeholder="Paste alternate source URL (https://...) and press Enter"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  returnKeyType="go"
+                  editable={busyAction === null}
+                  onSubmitEditing={handleSubmitCustomSource}
+                  style={{ paddingVertical: V3_SPACE.xs + 2 }}
                 />
               </View>
+              <V3Button
+                label={busyAction === 'regen' ? 'Updating...' : 'Re-summarize'}
+                variant="dark"
+                size="sm"
+                disabled={busyAction !== null || !isValidCustomSourceUrl}
+                onPress={handleSubmitCustomSource}
+              />
             </View>
-          ) : null}
+          </View>
 
           {showCustomSteer ? (
             <View style={{ gap: V3_SPACE.md }}>
@@ -1431,6 +1551,34 @@ function StoryDetailContent({
               <V3Text role="kicker" tone="accent">
                 CANDIDATE REWRITE
               </V3Text>
+              {regenPreview.after.image_url &&
+              regenPreview.after.image_url !== article.image_url ? (
+                <View style={{ gap: V3_SPACE.xs }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: V3_SPACE.xs,
+                    }}
+                  >
+                    <V3Badge label="NEW PHOTO" tone="approved" />
+                    <V3Text role="mono" tone="muted">
+                      Photo extracted from alternate source
+                    </V3Text>
+                  </View>
+                  <Image
+                    source={{ uri: regenPreview.after.image_url }}
+                    style={{
+                      width: '100%',
+                      maxWidth: 320,
+                      height: 150,
+                      borderRadius: V3_RADII.control,
+                      backgroundColor: V3_COLORS.surface,
+                    }}
+                    contentFit="cover"
+                  />
+                </View>
+              ) : null}
               <V3Text role="section">{regenPreview.after.ai_headline}</V3Text>
               <V3Text role="body">{regenPreview.after.ai_summary}</V3Text>
               <V3Text role="mono" tone="muted">
@@ -1474,77 +1622,12 @@ function StoryDetailContent({
           ) : null}
         </V3Card>
 
-        {/* Source Text Card */}
-        <V3Card variant="filled" padding="lg" style={{ gap: V3_SPACE.md }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <V3Text role="kicker">SOURCE TEXT</V3Text>
-            <V3Text role="mono" tone="subtle">
-              {snippetUnverified
-                ? 'FALLBACK RSS SNIPPET'
-                : 'EXTRACTED PUBLISHER TEXT'}
-            </V3Text>
-          </View>
-
-          {activeMapping?.status === 'unsupported' ? (
-            <V3Text role="body" tone="danger" weight="600">
-              No direct quote found in the source text for the selected
-              sentence.
-            </V3Text>
-          ) : null}
-
-          <ScrollView
-            showsVerticalScrollIndicator
-            nestedScrollEnabled
-            style={{ maxHeight: 380 }}
-            contentContainerStyle={{ gap: V3_SPACE.sm }}
-          >
-            {sourceSegments.length === 0 ? (
-              <V3Text role="body" tone="muted">
-                No source text stored for this story. Click &ldquo;Open source
-                ↗&rdquo; above to read the original article.
-              </V3Text>
-            ) : (
-              sourceSegments.map((seg, idx) => (
-                <View
-                  key={idx}
-                  style={{
-                    paddingHorizontal: seg.highlighted ? V3_SPACE.md : 0,
-                    paddingVertical: seg.highlighted ? V3_SPACE.xs : 0,
-                    backgroundColor: seg.highlighted
-                      ? V3_COLORS.accentSoft
-                      : 'transparent',
-                    borderLeftWidth: seg.highlighted ? 2 : 0,
-                    borderLeftColor: seg.highlighted
-                      ? V3_COLORS.accent
-                      : 'transparent',
-                  }}
-                >
-                  <V3Text
-                    role="body"
-                    weight={seg.highlighted ? '600' : '400'}
-                    tone={seg.highlighted ? 'ink' : 'muted'}
-                  >
-                    {seg.text}
-                  </V3Text>
-                </View>
-              ))
-            )}
-          </ScrollView>
-        </V3Card>
-
         {/* 4. Compact Judge Checks & Trace Strip (Outlined Card Only) */}
         <V3Card variant="outlined" padding="lg" style={{ gap: V3_SPACE.md }}>
           <Pressable
             onPress={() => setShowDiagnostics((v) => !v)}
             style={{
               flexDirection: 'row',
-              flexWrap: 'wrap',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: V3_SPACE.md,
@@ -1553,65 +1636,73 @@ function StoryDetailContent({
                 : {}),
             }}
           >
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: V3_SPACE.lg,
-              }}
-            >
-              <V3Text role="kicker">VERIFIER CHECKS</V3Text>
-
-              <V3Text role="mono" tone="ink" tabularNums>
-                ACCURACY:{' '}
-                <V3Text
-                  role="mono"
-                  weight="700"
-                  tone={snippetUnverified ? 'danger' : getScoreTone(accuracyScore)}
-                >
-                  {snippetUnverified ? 'NOT VERIFIED' : accuracyScore}
-                </V3Text>
-              </V3Text>
-
-              <V3Text role="mono" tone="ink" tabularNums>
-                NEUTRALITY:{' '}
-                <V3Text
-                  role="mono"
-                  weight="700"
-                  tone={getScoreTone(neutralityScore)}
-                >
-                  {neutralityScore}
-                </V3Text>
-              </V3Text>
-
-              <V3Text role="mono" tone="ink" tabularNums>
-                SAFETY:{' '}
-                <V3Text
-                  role="mono"
-                  weight="700"
-                  tone={getScoreTone(safetyScore)}
-                >
-                  {safetyScore}
-                </V3Text>
-              </V3Text>
-
-              <V3Text role="mono" tone="ink" tabularNums>
-                READABILITY:{' '}
-                <V3Text
-                  role="mono"
-                  weight="700"
-                  tone={getScoreTone(readabilityScore)}
-                >
-                  {readabilityScore}
-                </V3Text>
-              </V3Text>
-            </View>
-
-            <V3Text role="mono" tone="muted">
+            <V3Text role="kicker">VERIFIER CHECKS</V3Text>
+            <V3Text role="kicker" tone="subtle">
               {showDiagnostics ? 'HIDE TRACE ▲' : 'AGENT TRACE ▼'}
             </V3Text>
           </Pressable>
+
+          <V3Rule />
+
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: V3_SPACE.md,
+            }}
+          >
+            <View style={{ flex: 1, minWidth: 72, gap: 2 }}>
+              <V3Text role="mono" tone="subtle">
+                ACCURACY
+              </V3Text>
+              <V3Text
+                role="headline"
+                tabularNums
+                tone={snippetUnverified ? 'danger' : getScoreTone(accuracyScore)}
+              >
+                {snippetUnverified ? 'N/A' : accuracyScore}
+              </V3Text>
+            </View>
+
+            <View style={{ flex: 1, minWidth: 72, gap: 2 }}>
+              <V3Text role="mono" tone="subtle">
+                NEUTRALITY
+              </V3Text>
+              <V3Text
+                role="headline"
+                tabularNums
+                tone={getScoreTone(neutralityScore)}
+              >
+                {neutralityScore}
+              </V3Text>
+            </View>
+
+            <View style={{ flex: 1, minWidth: 72, gap: 2 }}>
+              <V3Text role="mono" tone="subtle">
+                SAFETY
+              </V3Text>
+              <V3Text
+                role="headline"
+                tabularNums
+                tone={getScoreTone(safetyScore)}
+              >
+                {safetyScore}
+              </V3Text>
+            </View>
+
+            <View style={{ flex: 1, minWidth: 72, gap: 2 }}>
+              <V3Text role="mono" tone="subtle">
+                READABILITY
+              </V3Text>
+              <V3Text
+                role="headline"
+                tabularNums
+                tone={getScoreTone(readabilityScore)}
+              >
+                {readabilityScore}
+              </V3Text>
+            </View>
+          </View>
 
           {showDiagnostics ? (
             <View style={{ gap: V3_SPACE.md }}>
@@ -1797,18 +1888,6 @@ function StoryDetailContent({
             </View>
           ) : null}
         </V3Card>
-
-        {feedback ? (
-          <V3Card
-            variant="filled"
-            padding="md"
-            style={{ backgroundColor: V3_COLORS.accentSoft }}
-          >
-            <V3Text role="body" weight="600" tone="accent">
-              {feedback}
-            </V3Text>
-          </V3Card>
-        ) : null}
           </View>
         </View>
       </ScrollView>

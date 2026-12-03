@@ -5,6 +5,12 @@ import {
   BricolageGrotesque_700Bold,
 } from '@expo-google-fonts/bricolage-grotesque';
 import {
+  Caveat_400Regular,
+  Caveat_500Medium,
+  Caveat_600SemiBold,
+  Caveat_700Bold,
+} from '@expo-google-fonts/caveat';
+import {
   Newsreader_400Regular,
   Newsreader_400Regular_Italic,
   Newsreader_500Medium,
@@ -28,6 +34,10 @@ const FONT_STYLESHEETS: { id: string; href: string }[] = [
     id: 'bricolage-grotesque-font',
     href: 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap',
   },
+  {
+    id: 'caveat-font',
+    href: 'https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&display=swap',
+  },
 ];
 
 export default function RootLayout() {
@@ -36,6 +46,10 @@ export default function RootLayout() {
     BricolageGrotesque_500Medium,
     BricolageGrotesque_600SemiBold,
     BricolageGrotesque_700Bold,
+    Caveat_400Regular,
+    Caveat_500Medium,
+    Caveat_600SemiBold,
+    Caveat_700Bold,
     Newsreader_400Regular,
     Newsreader_400Regular_Italic,
     Newsreader_500Medium,

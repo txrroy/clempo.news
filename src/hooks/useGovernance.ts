@@ -124,6 +124,7 @@ export interface RegenerateResponse {
     ai_headline: string;
     ai_summary: string;
     ai_explanation: string;
+    image_url?: string | null;
     scores: JudgeScores;
     judge_pass: boolean;
     flags: ArticleFlag[];
@@ -140,6 +141,7 @@ export interface RegenerateResponse {
     claims: JudgeClaim[];
     addedSources?: { name: string; url: string }[];
     original_url?: string;
+    image_url?: string | null;
     used_fallback_snippet?: boolean;
     source_text?: string;
     source_names?: string[];
@@ -182,23 +184,35 @@ export async function regenerateDraftRequest(params: {
   onProgress?: (event: RegenerateProgressEvent) => void;
 }): Promise<RegenerateResponse> {
   const wantsStream = Boolean(params.onProgress);
-  const res = await fetch(`${getApiBaseUrl()}/api/regenerate`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${params.idToken}`,
-    },
-    body: JSON.stringify({
-      articleId: params.articleId,
-      readingLevel: params.readingLevel,
-      targetSummaryWords: params.targetSummaryWords,
-      redirectInstructions: params.redirectInstructions,
-      tryAlternateSource: params.tryAlternateSource,
-      customSourceUrl: params.customSourceUrl,
-      addOtherSide: params.addOtherSide,
-      stream: wantsStream,
-    }),
-  });
+  const apiBase = getApiBaseUrl();
+  let res: Response;
+  try {
+    res = await fetch(`${apiBase}/api/regenerate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.idToken}`,
+      },
+      body: JSON.stringify({
+        articleId: params.articleId,
+        readingLevel: params.readingLevel,
+        targetSummaryWords: params.targetSummaryWords,
+        redirectInstructions: params.redirectInstructions,
+        tryAlternateSource: params.tryAlternateSource,
+        customSourceUrl: params.customSourceUrl,
+        addOtherSide: params.addOtherSide,
+        stream: wantsStream,
+      }),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.toLowerCase().includes('failed to fetch') && apiBase.includes('localhost:3000')) {
+      throw new Error(
+        'Cannot reach local API server at http://localhost:3000. Start it in another terminal with `npm start`.'
+      );
+    }
+    throw err;
+  }
 
   if (!res.ok) {
     const errData = (await res.json().catch(() => ({}))) as { error?: string };
@@ -314,6 +328,7 @@ export async function acceptRegeneratedDraft(
     ...(result.after.original_url
       ? { original_url: result.after.original_url }
       : {}),
+    ...(result.after.image_url ? { image_url: result.after.image_url } : {}),
     ...(typeof result.after.used_fallback_snippet === 'boolean'
       ? { used_fallback_snippet: result.after.used_fallback_snippet }
       : {}),

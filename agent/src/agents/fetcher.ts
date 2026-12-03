@@ -561,6 +561,81 @@ async function resolveGoogleNewsUrl(googleNewsUrl: string): Promise<string> {
   return googleNewsUrl;
 }
 
+function normalizeImageUrl(
+  raw: string | undefined,
+  pageUrl: string
+): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  try {
+    const resolved = new URL(trimmed, pageUrl);
+    if (resolved.protocol === 'http:' || resolved.protocol === 'https:') {
+      return resolved.href;
+    }
+  } catch {
+    // ignore malformed URLs
+  }
+  return null;
+}
+
+function extractImageFromHtml(
+  $: cheerio.CheerioAPI,
+  pageUrl: string,
+  fallbackImage: string | null
+): string | null {
+  const metaCandidates = [
+    $('meta[property="og:image:secure_url"]').attr('content'),
+    $('meta[property="og:image"]').attr('content'),
+    $('meta[name="og:image"]').attr('content'),
+    $('meta[name="twitter:image"]').attr('content'),
+    $('meta[name="twitter:image:src"]').attr('content'),
+    $('meta[property="twitter:image"]').attr('content'),
+    $('link[rel="image_src"]').attr('href'),
+  ];
+
+  for (const candidate of metaCandidates) {
+    const normalized = normalizeImageUrl(candidate, pageUrl);
+    if (normalized) return normalized;
+  }
+
+  let jsonLdImage: string | null = null;
+  $('script[type="application/ld+json"]').each((_, el) => {
+    if (jsonLdImage) return;
+    try {
+      const parsed = JSON.parse($(el).text()) as unknown;
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const record = item as Record<string, unknown>;
+        const rawImg = record.image;
+        const candidate =
+          typeof rawImg === 'string'
+            ? rawImg
+            : Array.isArray(rawImg)
+              ? typeof rawImg[0] === 'string'
+                ? rawImg[0]
+                : (rawImg[0] as Record<string, unknown> | undefined)?.url
+              : rawImg && typeof rawImg === 'object'
+                ? (rawImg as Record<string, unknown>).url
+                : undefined;
+        if (typeof candidate === 'string') {
+          const normalized = normalizeImageUrl(candidate, pageUrl);
+          if (normalized) {
+            jsonLdImage = normalized;
+            return;
+          }
+        }
+      }
+    } catch {
+      // ignore invalid JSON-LD blocks
+    }
+  });
+
+  if (jsonLdImage) return jsonLdImage;
+
+  return fallbackImage;
+}
+
 async function scrapeSingleUrl(
   rawUrl: string,
   fallbackImage: string | null
@@ -590,11 +665,8 @@ async function scrapeSingleUrl(
 
     const html = await res.text();
     const $ = cheerio.load(html);
-
-    const ogImage =
-      $('meta[property="og:image"]').attr('content') ||
-      $('meta[name="twitter:image"]').attr('content') ||
-      fallbackImage;
+    const resolvedPageUrl = res.url || targetUrl;
+    const ogImage = extractImageFromHtml($, resolvedPageUrl, fallbackImage);
 
     $('script, style, nav, header, footer, aside, noscript, iframe').remove();
 
@@ -617,7 +689,7 @@ async function scrapeSingleUrl(
 
     if (extractedText.length >= 200) {
       return {
-        url: res.url || targetUrl,
+        url: resolvedPageUrl,
         text: extractedText,
         imageUrl: ogImage || null,
       };

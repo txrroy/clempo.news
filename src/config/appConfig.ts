@@ -24,7 +24,9 @@ export function getApiBaseUrl(): string {
   if (configured) return configured.replace(/\/$/, '');
 
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    if (window.location.port === '8081') {
+    const { hostname, port } = window.location;
+    const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1';
+    if (isLocalHost && port && port !== '3000') {
       return 'http://localhost:3000';
     }
     return '';

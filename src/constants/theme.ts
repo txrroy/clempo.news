@@ -32,6 +32,8 @@ export const Fonts = Platform.select({
     sans: 'BricolageGrotesque_400Regular',
     /** News editorial serif */
     serif: 'Newsreader_400Regular',
+    /** Expressive handwriting */
+    handwriting: 'Caveat_600SemiBold',
     /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: 'ui-rounded',
     /** iOS `UIFontDescriptorSystemDesignMonospaced` */
@@ -42,12 +44,15 @@ export const Fonts = Platform.select({
     sans: 'BricolageGrotesque_400Regular',
     /** News editorial serif */
     serif: 'Newsreader_400Regular',
+    /** Expressive handwriting */
+    handwriting: 'Caveat_600SemiBold',
     rounded: 'normal',
     mono: 'monospace',
   },
   web: {
     sans: "'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
     serif: "'Newsreader', Georgia, Cambria, 'Times New Roman', serif",
+    handwriting: "'Caveat', cursive",
     rounded: 'var(--font-rounded)',
     mono: 'var(--font-mono)',
   },
@@ -78,6 +83,34 @@ export function getNewsFontStyle(weight: NewsFontWeight = '400'): {
   }
   return {
     fontFamily: NEWSREADER_NATIVE_BY_WEIGHT[weight],
+  };
+}
+
+export type HandwritingFontWeight = '400' | '500' | '600' | '700';
+
+const CAVEAT_NATIVE_BY_WEIGHT: Record<HandwritingFontWeight, string> = {
+  '400': 'Caveat_400Regular',
+  '500': 'Caveat_500Medium',
+  '600': 'Caveat_600SemiBold',
+  '700': 'Caveat_700Bold',
+};
+
+/**
+ * Returns cross-platform Caveat handwriting text style.
+ * On native, omits fontWeight so Android/iOS use the exact loaded face without fallback.
+ */
+export function getHandwritingFontStyle(weight: HandwritingFontWeight = '600'): {
+  fontFamily: string;
+  fontWeight?: HandwritingFontWeight;
+} {
+  if (Platform.OS === 'web') {
+    return {
+      fontFamily: "'Caveat', cursive",
+      fontWeight: weight,
+    };
+  }
+  return {
+    fontFamily: CAVEAT_NATIVE_BY_WEIGHT[weight],
   };
 }
 
