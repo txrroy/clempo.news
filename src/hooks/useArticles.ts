@@ -202,12 +202,18 @@ interface UseDraftArticlesResult {
   drafts: Article[];
   loading: boolean;
   error: string | null;
-  saveChanges: (id: string, headline: string, summary: string) => Promise<void>;
+  saveChanges: (
+    id: string,
+    headline: string,
+    summary: string,
+    imageUrl?: string | null
+  ) => Promise<void>;
   approveArticle: (
     id: string,
     headline: string,
     summary: string,
-    adminUid: string
+    adminUid: string,
+    imageUrl?: string | null
   ) => Promise<void>;
   rejectArticle: (id: string) => Promise<void>;
 }
@@ -257,12 +263,20 @@ export function useDraftArticles(enabled = true): UseDraftArticlesResult {
   }, [enabled]);
 
   const saveChanges = useCallback(
-    async (id: string, headline: string, summary: string) => {
+    async (
+      id: string,
+      headline: string,
+      summary: string,
+      imageUrl?: string | null
+    ) => {
       const now = new Date().toISOString();
       const ref = doc(db, 'articles', id);
       await updateDoc(ref, {
         ai_headline: headline.trim(),
         ai_summary: summary.trim(),
+        ...(imageUrl !== undefined
+          ? { image_url: imageUrl ? imageUrl.trim() : null }
+          : {}),
         edited_at: now,
         decision_history: arrayUnion({ action: 'edited', at: now }),
         revisions: arrayUnion({
@@ -278,12 +292,21 @@ export function useDraftArticles(enabled = true): UseDraftArticlesResult {
   );
 
   const approveArticle = useCallback(
-    async (id: string, headline: string, summary: string, adminUid: string) => {
+    async (
+      id: string,
+      headline: string,
+      summary: string,
+      adminUid: string,
+      imageUrl?: string | null
+    ) => {
       const now = new Date().toISOString();
       const ref = doc(db, 'articles', id);
       await updateDoc(ref, {
         ai_headline: headline.trim(),
         ai_summary: summary.trim(),
+        ...(imageUrl !== undefined
+          ? { image_url: imageUrl ? imageUrl.trim() : null }
+          : {}),
         status: 'published',
         approved_by: adminUid,
         approved_at: now,
@@ -325,12 +348,18 @@ interface UseAdminArticlesResult {
   articles: Article[];
   loading: boolean;
   error: string | null;
-  saveChanges: (id: string, headline: string, summary: string) => Promise<void>;
+  saveChanges: (
+    id: string,
+    headline: string,
+    summary: string,
+    imageUrl?: string | null
+  ) => Promise<void>;
   approveArticle: (
     id: string,
     headline: string,
     summary: string,
-    adminUid: string
+    adminUid: string,
+    imageUrl?: string | null
   ) => Promise<void>;
   batchApproveArticles: (ids: string[], adminUid: string) => Promise<void>;
   batchRejectArticles: (ids: string[]) => Promise<void>;
@@ -389,12 +418,20 @@ export function useAdminArticles(enabled = true): UseAdminArticlesResult {
   }, [enabled]);
 
   const saveChanges = useCallback(
-    async (id: string, headline: string, summary: string) => {
+    async (
+      id: string,
+      headline: string,
+      summary: string,
+      imageUrl?: string | null
+    ) => {
       const now = new Date().toISOString();
       const ref = doc(db, 'articles', id);
       await updateDoc(ref, {
         ai_headline: headline.trim(),
         ai_summary: summary.trim(),
+        ...(imageUrl !== undefined
+          ? { image_url: imageUrl ? imageUrl.trim() : null }
+          : {}),
         edited_at: now,
         decision_history: arrayUnion({ action: 'edited', at: now }),
         revisions: arrayUnion({
@@ -410,12 +447,21 @@ export function useAdminArticles(enabled = true): UseAdminArticlesResult {
   );
 
   const approveArticle = useCallback(
-    async (id: string, headline: string, summary: string, adminUid: string) => {
+    async (
+      id: string,
+      headline: string,
+      summary: string,
+      adminUid: string,
+      imageUrl?: string | null
+    ) => {
       const now = new Date().toISOString();
       const ref = doc(db, 'articles', id);
       await updateDoc(ref, {
         ai_headline: headline.trim(),
         ai_summary: summary.trim(),
+        ...(imageUrl !== undefined
+          ? { image_url: imageUrl ? imageUrl.trim() : null }
+          : {}),
         status: 'published',
         approved_by: adminUid,
         approved_at: now,

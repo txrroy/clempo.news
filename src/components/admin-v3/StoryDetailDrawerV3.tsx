@@ -28,6 +28,10 @@ import {
   getWhyThisNeedsYouMessage,
   isSnippetOnlyUnverified,
 } from '@/lib/editorialLabels';
+import {
+  searchWikimediaCommonsPhotos,
+  type WikimediaPhotoResult,
+} from '@/lib/wikimediaCommons';
 import type {
   Article,
   ArticleFlag,
@@ -54,12 +58,18 @@ interface StoryDetailDrawerV3Props {
   onPrev: () => void;
   onNext: () => void;
   onClose: () => void;
-  onSaveChanges: (id: string, headline: string, summary: string) => Promise<void>;
+  onSaveChanges: (
+    id: string,
+    headline: string,
+    summary: string,
+    imageUrl?: string | null
+  ) => Promise<void>;
   onApprove: (
     id: string,
     headline: string,
     summary: string,
-    adminUid: string
+    adminUid: string,
+    imageUrl?: string | null
   ) => Promise<void>;
   onReject: (id: string, reason?: string) => Promise<void>;
   onUnpublish?: (id: string) => Promise<void>;
@@ -310,7 +320,15 @@ function StoryDetailContent({
 }: StoryDetailContentProps) {
   const [headline, setHeadline] = useState(article.ai_headline);
   const [summary, setSummary] = useState(article.ai_summary);
+  const [imageUrl, setImageUrl] = useState(article.image_url ?? '');
   const [editingDraftText, setEditingDraftText] = useState(false);
+  const [editingPhotoUrl, setEditingPhotoUrl] = useState(false);
+  const [imagePreviewError, setImagePreviewError] = useState(false);
+  const [wikiQuery, setWikiQuery] = useState('');
+  const [wikiResults, setWikiResults] = useState<WikimediaPhotoResult[]>([]);
+  const [wikiSearching, setWikiSearching] = useState(false);
+  const [wikiError, setWikiError] = useState<string | null>(null);
+  const [wikiSearchedOnce, setWikiSearchedOnce] = useState(false);
   const [busyAction, setBusyAction] = useState<
     | 'save'
     | 'approve'
@@ -484,9 +502,22 @@ function StoryDetailContent({
     return segments;
   }, [article, selectedSentenceIdx, sentenceMappings]);
 
+  const trimmedImageUrl = imageUrl.trim();
+  const isValidImageUrl =
+    trimmedImageUrl === '' ||
+    trimmedImageUrl.startsWith('http://') ||
+    trimmedImageUrl.startsWith('https://');
+  const normalizedImageUrl = trimmedImageUrl || null;
+  const imageChanged = normalizedImageUrl !== (article.image_url ?? null);
+  const previewImageUri =
+    trimmedImageUrl && isValidImageUrl && !imagePreviewError
+      ? trimmedImageUrl
+      : null;
+
   const isDirty =
     headline.trim() !== article.ai_headline.trim() ||
-    summary.trim() !== article.ai_summary.trim();
+    summary.trim() !== article.ai_summary.trim() ||
+    imageChanged;
 
   const editorialState = getEditorialState(article);
   const whyNeedsYou = getWhyThisNeedsYouMessage(article);
@@ -527,13 +558,41 @@ function StoryDetailContent({
     }
   };
 
+  const handleWikiSearch = async () => {
+    const q = wikiQuery.trim();
+    if (!q || wikiSearching) return;
+    setWikiSearching(true);
+    setWikiError(null);
+    setWikiSearchedOnce(true);
+    try {
+      const results = await searchWikimediaCommonsPhotos(q);
+      setWikiResults(results);
+    } catch (err) {
+      setWikiError(
+        err instanceof Error ? err.message : 'Wikimedia search failed.'
+      );
+    } finally {
+      setWikiSearching(false);
+    }
+  };
+
   const handleSave = async () => {
+    if (!isValidImageUrl) {
+      setFeedback('Photo URL must start with http:// or https://');
+      return;
+    }
     setBusyAction('save');
     setFeedback(null);
     try {
-      await onSaveChanges(article.id, headline, summary);
+      await onSaveChanges(
+        article.id,
+        headline,
+        summary,
+        imageChanged ? normalizedImageUrl : undefined
+      );
       setFeedback('Changes saved.');
       setEditingDraftText(false);
+      setEditingPhotoUrl(false);
     } catch (err) {
       setFeedback(
         err instanceof Error ? err.message : 'Failed to save changes.'
@@ -545,10 +604,20 @@ function StoryDetailContent({
 
   const handleApprove = async () => {
     if (!canApproveNow) return;
+    if (!isValidImageUrl) {
+      setFeedback('Photo URL must start with http:// or https://');
+      return;
+    }
     setBusyAction('approve');
     setFeedback(null);
     try {
-      await onApprove(article.id, headline, summary, adminUid);
+      await onApprove(
+        article.id,
+        headline,
+        summary,
+        adminUid,
+        imageChanged ? normalizedImageUrl : undefined
+      );
     } catch (err) {
       setFeedback(
         err instanceof Error ? err.message : 'Failed to approve article.'
@@ -665,6 +734,10 @@ function StoryDetailContent({
       await acceptRegeneratedDraft(article.id, regenPreview, article);
       setHeadline(regenPreview.after.ai_headline);
       setSummary(regenPreview.after.ai_summary);
+      if (regenPreview.after.image_url) {
+        setImageUrl(regenPreview.after.image_url);
+        setImagePreviewError(false);
+      }
       setRegenPreview(null);
       setLiveSteps([]);
       setActiveGoal(null);
@@ -971,17 +1044,217 @@ function StoryDetailContent({
             }}
           >
             {/* Card Hero Image / Topic Banner */}
-            <View style={{ height: 180, width: '100%', backgroundColor: V3_COLORS.surfaceWell }}>
-              {article.image_url ? (
+            <View
+              style={{
+                height: 180,
+                width: '100%',
+                backgroundColor: V3_COLORS.surfaceWell,
+                position: 'relative',
+              }}
+            >
+              {previewImageUri ? (
                 <Image
-                  source={{ uri: article.image_url }}
+                  source={{ uri: previewImageUri }}
                   style={{ width: '100%', height: '100%' }}
                   contentFit="cover"
+                  onError={() => setImagePreviewError(true)}
                 />
               ) : (
                 <TopicPatternBanner topic={article.topic} />
               )}
+              <View
+                style={{
+                  position: 'absolute',
+                  right: V3_SPACE.sm,
+                  bottom: V3_SPACE.sm,
+                  backgroundColor: V3_COLORS.surface,
+                  borderRadius: V3_RADII.control,
+                }}
+              >
+                <V3Button
+                  label={
+                    editingPhotoUrl
+                      ? 'Done'
+                      : trimmedImageUrl
+                        ? 'Edit photo'
+                        : 'Add photo URL'
+                  }
+                  variant="outline"
+                  size="sm"
+                  onPress={() => setEditingPhotoUrl((v) => !v)}
+                />
+              </View>
             </View>
+
+            {editingPhotoUrl ? (
+              <View
+                style={{
+                  paddingHorizontal: V3_SPACE.xl,
+                  paddingTop: V3_SPACE.md,
+                  paddingBottom: V3_SPACE.sm,
+                  gap: V3_SPACE.xs,
+                  borderBottomWidth: 1,
+                  borderBottomColor: V3_COLORS.border,
+                  backgroundColor: V3_COLORS.surfaceWell,
+                }}
+              >
+                <V3Text role="kicker" tone="muted">
+                  PHOTO URL
+                </V3Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: V3_SPACE.xs,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <V3Input
+                      value={imageUrl}
+                      onChangeText={(text) => {
+                        setImageUrl(text);
+                        setImagePreviewError(false);
+                      }}
+                      placeholder="Paste direct image URL (https://...)"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="url"
+                      editable={busyAction === null}
+                      style={{ paddingVertical: V3_SPACE.xs + 2 }}
+                    />
+                  </View>
+                  {trimmedImageUrl ? (
+                    <V3Button
+                      label="Clear"
+                      variant="outline"
+                      size="sm"
+                      disabled={busyAction !== null}
+                      onPress={() => {
+                        setImageUrl('');
+                        setImagePreviewError(false);
+                      }}
+                    />
+                  ) : null}
+                </View>
+                {!isValidImageUrl ? (
+                  <V3Text role="mono" tone="danger">
+                    URL must start with https:// or http://
+                  </V3Text>
+                ) : imagePreviewError ? (
+                  <V3Text role="mono" tone="danger">
+                    Could not load image from this URL — check that it is a direct image link.
+                  </V3Text>
+                ) : null}
+
+                <V3Rule />
+
+                <V3Text role="kicker" tone="muted">
+                  SEARCH WIKIMEDIA COMMONS
+                </V3Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: V3_SPACE.xs,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <V3Input
+                      value={wikiQuery}
+                      onChangeText={setWikiQuery}
+                      placeholder="Search keywords (e.g. Ford car)"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      returnKeyType="search"
+                      editable={busyAction === null && !wikiSearching}
+                      onSubmitEditing={() => void handleWikiSearch()}
+                      style={{ paddingVertical: V3_SPACE.xs + 2 }}
+                    />
+                  </View>
+                  <V3Button
+                    label={wikiSearching ? 'Searching...' : 'Search'}
+                    variant="dark"
+                    size="sm"
+                    disabled={
+                      busyAction !== null || wikiSearching || !wikiQuery.trim()
+                    }
+                    onPress={() => void handleWikiSearch()}
+                  />
+                </View>
+
+                {wikiError ? (
+                  <V3Text role="mono" tone="danger">
+                    {wikiError}
+                  </V3Text>
+                ) : null}
+
+                {wikiResults.length > 0 ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{
+                      gap: V3_SPACE.sm,
+                      paddingTop: V3_SPACE.xs,
+                      paddingBottom: V3_SPACE.xs,
+                    }}
+                  >
+                    {wikiResults.map((item) => {
+                      const isSelected = trimmedImageUrl === item.thumbUrl;
+                      return (
+                        <Pressable
+                          key={item.pageId}
+                          onPress={() => {
+                            setImageUrl(item.thumbUrl);
+                            setImagePreviewError(false);
+                          }}
+                          style={{
+                            width: 112,
+                            gap: 4,
+                            ...(Platform.OS === 'web'
+                              ? ({ cursor: 'pointer' } as Record<
+                                  string,
+                                  unknown
+                                >)
+                              : {}),
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 112,
+                              height: 76,
+                              borderRadius: V3_RADII.control,
+                              overflow: 'hidden',
+                              borderWidth: isSelected ? 2 : 1,
+                              borderColor: isSelected
+                                ? V3_COLORS.accent
+                                : V3_COLORS.border,
+                              backgroundColor: V3_COLORS.surface,
+                            }}
+                          >
+                            <Image
+                              source={{ uri: item.thumbUrl }}
+                              style={{ width: '100%', height: '100%' }}
+                              contentFit="cover"
+                            />
+                          </View>
+                          <V3Text
+                            role="mono"
+                            tone={isSelected ? 'accent' : 'muted'}
+                            numberOfLines={1}
+                          >
+                            {item.title}
+                          </V3Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                ) : wikiSearchedOnce && !wikiSearching && !wikiError ? (
+                  <V3Text role="mono" tone="subtle">
+                    No photos found. Try broader keywords.
+                  </V3Text>
+                ) : null}
+              </View>
+            ) : null}
 
             {/* Card Front Contents */}
             <View style={{ padding: V3_SPACE.xl, gap: V3_SPACE.md }}>

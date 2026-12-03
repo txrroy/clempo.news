@@ -493,41 +493,29 @@ function EditionCoverCard({
 
   const fullDate = formatEditionDate(article.date, 'full');
   const { storyCount, readMinutes, editedAgoText } = editionMeta;
-  const estimateLine = `${storyCount} ${storyCount === 1 ? 'story' : 'stories'} today · ~${readMinutes} min read`;
+  const estimateLine = `${storyCount} ${storyCount === 1 ? 'story' : 'stories'} · ${readMinutes} ${readMinutes === 1 ? 'min' : 'mins'} read`;
   const editorCredit = editedAgoText
-    ? `Edited by Tushar Roy, ${editedAgoText}`
-    : 'Edited by Tushar Roy';
+    ? `Written by AI. Reviewed by Tushar, ${editedAgoText}`
+    : 'Written by AI. Reviewed by Tushar';
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FAF9F6', overflow: 'hidden', position: 'relative' }}>
       <CoverPatternArt />
 
-      {/* Scrollable Upper Content: Fixed-size Header + Flexible Shrinking Bird */}
+      {/* Scrollable Upper Content: Title/Date + Center Bird + Story Estimate */}
       <ScrollView
         style={{ flex: 1, zIndex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,
           paddingHorizontal: compact ? 22 : 28,
-          paddingTop: compact ? 28 : 38,
-          paddingBottom: compact ? 130 : 148,
+          paddingTop: compact ? 36 : 48,
+          paddingBottom: compact ? 140 : 164,
         }}
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never"
       >
         <View style={{ alignItems: 'center', marginTop: compact ? 12 : 20, flexShrink: 0 }}>
-          <Text
-            style={{
-              ...sansMediumStyle,
-              fontSize: scaleFont(12, fontScale),
-              letterSpacing: 1.8,
-              textTransform: 'uppercase',
-              color: '#0F766E',
-              marginBottom: 10,
-            }}
-          >
-            {fullDate}
-          </Text>
           <Text
             style={{
               ...getNewsFontStyle('700'),
@@ -542,42 +530,23 @@ function EditionCoverCard({
                   }),
               color: '#1C1917',
               textAlign: 'center',
-              marginBottom: 12,
+              marginBottom: 10,
             }}
           >
             Today&apos;s Briefing
           </Text>
           <Text
             style={{
-              ...sansStyle,
-              fontSize: scaleFont(15, fontScale),
-              lineHeight: scaleFont(21, fontScale),
-              color: '#44403C',
+              ...sansMediumStyle,
+              fontSize: scaleFont(12, fontScale),
+              letterSpacing: 1.8,
+              textTransform: 'uppercase',
+              color: '#0F766E',
               textAlign: 'center',
             }}
           >
-            {estimateLine}
+            {fullDate}
           </Text>
-          <Text
-            style={{
-              ...sansStyle,
-              fontSize: scaleFont(13, fontScale),
-              color: '#78716C',
-              textAlign: 'center',
-              marginTop: 6,
-            }}
-          >
-            {editorCredit}
-          </Text>
-          <View
-            style={{
-              width: 36,
-              height: 2.5,
-              borderRadius: 999,
-              backgroundColor: 'rgba(15, 118, 110, 0.25)',
-              marginTop: compact ? 16 : 22,
-            }}
-          />
         </View>
 
         {/* Flexible Middle Section (Bird): shrinks or clips cleanly if text overflows */}
@@ -602,13 +571,39 @@ function EditionCoverCard({
               height: compact ? 104 : 124,
               maxWidth: '100%',
               maxHeight: '100%',
-              opacity: 0.42,
+              opacity: 0.78,
             }}
           />
         </View>
+
+        {/* Lower Metadata Block: Story count, read time & review credit */}
+        <View style={{ alignItems: 'center', flexShrink: 0, marginBottom: compact ? 12 : 18 }}>
+          <Text
+            style={{
+              ...sansStyle,
+              fontSize: scaleFont(compact ? 17 : 19, fontScale),
+              lineHeight: scaleFont(compact ? 23 : 26, fontScale),
+              color: '#44403C',
+              textAlign: 'center',
+            }}
+          >
+            {estimateLine}
+          </Text>
+          <Text
+            style={{
+              ...sansStyle,
+              fontSize: scaleFont(13, fontScale),
+              color: '#78716C',
+              textAlign: 'center',
+              marginTop: 6,
+            }}
+          >
+            {editorCredit}
+          </Text>
+        </View>
       </ScrollView>
 
-      {/* Sticky Footer: Always pinned & tappable at the bottom of the card */}
+      {/* Sticky Footer: Primary CTA pill above subtle Swipe left hint */}
       <View
         style={{
           position: 'absolute',
@@ -616,8 +611,8 @@ function EditionCoverCard({
           right: 0,
           bottom: 0,
           zIndex: 2,
-          paddingTop: 22,
-          paddingBottom: compact ? 20 : 28,
+          paddingTop: 18,
+          paddingBottom: compact ? 34 : 46,
           paddingHorizontal: compact ? 22 : 28,
           alignItems: 'center',
           backgroundColor: 'rgba(250, 249, 246, 0.92)',
@@ -629,7 +624,7 @@ function EditionCoverCard({
           accessibilityLabel="Swipe left or tap to start reading"
           style={{
             alignItems: 'center',
-            gap: 6,
+            gap: 14,
             paddingVertical: 4,
             paddingHorizontal: 18,
             ...(Platform.OS === 'web'
@@ -639,12 +634,30 @@ function EditionCoverCard({
         >
           <View
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 10,
+              backgroundColor: '#1C1917',
+              paddingHorizontal: 24,
+              paddingVertical: 12,
+              borderRadius: 999,
             }}
           >
-            <Svg width={36} height={24} viewBox="0 0 40 24" fill="none">
+            <Text
+              style={{
+                ...sansBoldStyle,
+                fontSize: scaleFont(14, fontScale),
+                color: '#FAF9F6',
+              }}
+            >
+              Open first story
+            </Text>
+          </View>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <Svg width={26} height={18} viewBox="0 0 40 24" fill="none">
               <Path
                 d="M36 12 C 26 11, 16 12, 5 12"
                 stroke="#0F766E"
@@ -662,31 +675,12 @@ function EditionCoverCard({
             <Text
               style={{
                 ...getHandwritingFontStyle('700'),
-                fontSize: scaleFont(compact ? 30 : 36, fontScale),
-                lineHeight: scaleFont(compact ? 34 : 40, fontScale),
+                fontSize: scaleFont(compact ? 19 : 21, fontScale),
+                lineHeight: scaleFont(compact ? 23 : 25, fontScale),
                 color: '#1C1917',
               }}
             >
               Swipe left
-            </Text>
-          </View>
-          <View
-            style={{
-              marginTop: 4,
-              backgroundColor: '#1C1917',
-              paddingHorizontal: 22,
-              paddingVertical: 11,
-              borderRadius: 999,
-            }}
-          >
-            <Text
-              style={{
-                ...sansBoldStyle,
-                fontSize: scaleFont(14, fontScale),
-                color: '#FAF9F6',
-              }}
-            >
-              Open first story →
             </Text>
           </View>
         </Pressable>
@@ -835,8 +829,12 @@ const HorizontalArticleCard = memo(function HorizontalArticleCard({
   const showingPhoto = Boolean(
     showImages && article.image_url && !imageLoadFailed
   );
-  // Top ~48-50% of card height for the image
-  const heroHeight = Math.max(190, Math.round(cardHeight * 0.48));
+  // Top ~48% of card height for photos; compact header band when showing pattern art
+  const heroHeight = showingPhoto
+    ? Math.max(190, Math.round(cardHeight * 0.48))
+    : compact
+      ? 100
+      : 112;
   const topicLabel = article.topic ? formatMetaLabel(article.topic) : null;
   const topicVisual = getTopicVisual(article.topic);
 
@@ -1522,7 +1520,7 @@ const HorizontalArticleCard = memo(function HorizontalArticleCard({
                       bottom: -1,
                       left: 0,
                       right: 0,
-                      height: 140,
+                      height: showingPhoto ? 140 : 44,
                     }}
                   >
                     <Svg width="100%" height="100%" preserveAspectRatio="none">
@@ -1642,7 +1640,7 @@ const HorizontalArticleCard = memo(function HorizontalArticleCard({
                   pointerEvents="none"
                   style={{
                     position: 'absolute',
-                    bottom: 58,
+                    bottom: showingPhoto ? 58 : 12,
                     right: compact ? 18 : 22,
                     backgroundColor: 'rgba(15, 118, 110, 0.1)',
                     paddingHorizontal: 10,
@@ -1663,11 +1661,11 @@ const HorizontalArticleCard = memo(function HorizontalArticleCard({
               ) : null}
             </View>
 
-            {/* Bottom Content: Moved up by 50px into gradient area; tap anywhere in content to flip */}
+            {/* Bottom Content: Overlap into photo fade when showingPhoto; tight below pattern when not */}
             <View
               style={{
                 paddingHorizontal: compact ? 18 : 22,
-                marginTop: -50,
+                marginTop: showingPhoto ? -50 : -8,
                 zIndex: 2,
                 gap: 12,
               }}
