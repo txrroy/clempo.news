@@ -1,6 +1,6 @@
 import { BookmarkIcon } from '@/components/consumer/BookmarkIcon';
+import { HorizontalNewsDeck } from '@/components/consumer/HorizontalNewsDeck';
 import { NewspaperFrontPage } from '@/components/consumer/NewspaperFrontPage';
-import { SwipeCardDeck } from '@/components/consumer/SwipeCardDeck';
 import { TopicIcon } from '@/components/consumer/TopicIcon';
 import { TopicSignalIcon } from '@/components/consumer/TopicSignalIcon';
 import { TopicSignalModal } from '@/components/consumer/TopicSignalModal';
@@ -104,12 +104,13 @@ function readShowImagesPreference(): boolean {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const saved = window.localStorage.getItem(SHOW_IMAGES_STORAGE_KEY);
+      if (saved === '0') return false;
       if (saved === '1') return true;
     }
   } catch {
     // ignore storage errors
   }
-  return false;
+  return true;
 }
 
 function writeShowImagesPreference(value: boolean): void {
@@ -510,15 +511,27 @@ export default function ConsumerHomeScreen() {
     );
   }
 
+  const formatHeaderDate = (dateStr?: string): string => {
+    const match = dateStr ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr) : null;
+    const date = match
+      ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+      : new Date();
+    return date.toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
+  const activeArticle = filteredArticles[currentIndex];
+  const isCoverActive = activeArticle?.id === '__ftue_welcome__';
+  const showBrandLogoInHeader = !selectedTopic && isCoverActive;
   const headerTitle =
     selectedTopic === SAVED_TOPIC_KEY
       ? 'Saved for later'
       : selectedTopic
         ? `What's up, ${selectedTopic}?`
-        : viewMode === 'today'
-          ? "What's up, today?"
-          : "What's up?";
-  const activeArticle = filteredArticles[currentIndex];
+        : formatHeaderDate(activeArticle?.date ?? articles[0]?.date);
   const activeBgImage = showImages
     ? (activeArticle?.image_url ?? null)
     : null;
@@ -1379,21 +1392,89 @@ export default function ConsumerHomeScreen() {
                     accessibilityLabel="Back to today's news"
                     className="flex-1 min-w-0 active:opacity-70"
                   >
-                    <Text
-                      className="text-[15.5px] font-semibold tracking-[-0.2px]"
-                      style={{
-                        color: '#FAF9F6',
-                        ...(Fonts?.sans
-                          ? ({ fontFamily: Fonts.sans } as Record<
-                              string,
-                              unknown
-                            >)
-                          : {}),
-                      }}
-                      numberOfLines={1}
-                    >
-                      {headerTitle}
-                    </Text>
+                    {!showBrandLogoInHeader ? (
+                      <Text
+                        className="text-[15.5px] font-semibold tracking-[-0.2px]"
+                        style={{
+                          color: '#FAF9F6',
+                          ...(Fonts?.sans
+                            ? ({ fontFamily: Fonts.sans } as Record<
+                                string,
+                                unknown
+                              >)
+                            : {}),
+                        }}
+                        numberOfLines={1}
+                      >
+                        {headerTitle}
+                      </Text>
+                    ) : (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <Image
+                          source={require('@/assets/images/clempo-logo.png')}
+                          contentFit="contain"
+                          style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: 5,
+                          }}
+                        />
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'baseline',
+                            gap: 5,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 17,
+                              fontWeight: '700',
+                              color: '#fefaef',
+                              letterSpacing: -0.35,
+                              fontFamily: SANS_BOLD,
+                            }}
+                            numberOfLines={1}
+                          >
+                            Clempo
+                          </Text>
+                          <View style={{ alignItems: 'center' }}>
+                            <Text
+                              style={{
+                                color: '#2DD4BF',
+                                fontSize: 15,
+                                fontWeight: '500',
+                                letterSpacing: -0.1,
+                                fontFamily: SANS_MEDIUM,
+                              }}
+                              numberOfLines={1}
+                            >
+                              News
+                            </Text>
+                            <Svg
+                              width={36}
+                              height={5}
+                              viewBox="0 0 44 6"
+                              style={{ marginTop: -2 }}
+                            >
+                              <Path
+                                d="M 1.5 4.4 Q 15 1.1, 27 3.0 T 42.5 2.0"
+                                stroke="#2DD4BF"
+                                strokeWidth={1.8}
+                                strokeLinecap="round"
+                                fill="none"
+                              />
+                            </Svg>
+                          </View>
+                        </View>
+                      </View>
+                    )}
                   </Pressable>
                 </View>
 
@@ -1491,7 +1572,7 @@ export default function ConsumerHomeScreen() {
               </View>
             </View>
           ) : (
-            <SwipeCardDeck
+            <HorizontalNewsDeck
               articles={filteredArticles}
               onIndexChange={handleIndexChange}
               activeTopic={

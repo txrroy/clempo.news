@@ -517,6 +517,20 @@ function EditionCoverContent({
   const sansStyle = Fonts?.sans
     ? ({ fontFamily: Fonts.sans } as Record<string, unknown>)
     : {};
+  const sansBoldStyle =
+    Platform.OS === 'web'
+      ? ({ ...sansStyle, fontWeight: '700' } as Record<string, unknown>)
+      : ({ fontFamily: 'BricolageGrotesque_700Bold' } as Record<
+          string,
+          unknown
+        >);
+  const sansMediumStyle =
+    Platform.OS === 'web'
+      ? ({ ...sansStyle, fontWeight: '500' } as Record<string, unknown>)
+      : ({ fontFamily: 'BricolageGrotesque_500Medium' } as Record<
+          string,
+          unknown
+        >);
   const fullDate = formatEditionDate(article.date, 'full');
   const { storyCount, readMinutes, editedAgoText } = editionMeta;
   const estimateLine = `${storyCount} ${storyCount === 1 ? 'story' : 'stories'} today. About ${readMinutes} ${readMinutes === 1 ? 'minute' : 'minutes'}.`;
@@ -579,84 +593,129 @@ function EditionCoverContent({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: compact ? 22 : 26,
-        paddingTop: compact ? 44 : 58,
-        paddingBottom: compact ? 28 : 38,
+        paddingTop: compact ? 28 : 38,
+        paddingBottom: compact ? 22 : 30,
       }}
     >
       <CoverPatternArt />
 
-      {/* Readable Date + Greeting + Unified Summary */}
+      {/* Top Masthead: Icon -> Clempo News -> Date -> Hairline */}
       <View style={{ alignItems: 'center', width: '100%', maxWidth: 320 }}>
+        <Image
+          source={require('@/assets/images/clempo-logo.png')}
+          contentFit="contain"
+          style={{
+            width: compact ? 32 : 36,
+            height: compact ? 32 : 36,
+            borderRadius: 8,
+            marginBottom: Math.round((compact ? 8 : 10) * fontScale),
+          }}
+        />
+
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'baseline',
+            justifyContent: 'center',
+            gap: 6,
+            marginBottom: Math.round(6 * fontScale),
+          }}
+        >
+          <Text
+            style={{
+              ...sansBoldStyle,
+              fontSize: scaleFont(23, fontScale),
+              color: '#1C1917',
+              letterSpacing: -0.45,
+            }}
+            numberOfLines={1}
+          >
+            Clempo
+          </Text>
+          <View style={{ alignItems: 'center' }}>
+            <Text
+              style={{
+                ...sansMediumStyle,
+                fontSize: scaleFont(19, fontScale),
+                color: '#0F766E',
+                letterSpacing: -0.1,
+              }}
+              numberOfLines={1}
+            >
+              News
+            </Text>
+            <Svg
+              width={44}
+              height={6}
+              viewBox="0 0 44 6"
+              style={{ marginTop: -2 }}
+            >
+              <Path
+                d="M 1.5 4.4 Q 15 1.1, 27 3.0 T 42.5 2.0"
+                stroke="#0F766E"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                fill="none"
+              />
+            </Svg>
+          </View>
+        </View>
+
         {fullDate ? (
           <Text
             style={{
               ...sansStyle,
-              fontSize: scaleFont(13, fontScale),
+              fontSize: scaleFont(12.5, fontScale),
               fontWeight: '400',
               color: '#57534E',
               textAlign: 'center',
-              marginBottom: Math.round(10 * fontScale),
             }}
           >
             {fullDate}
           </Text>
         ) : null}
 
-        <Text
-          className="text-ink text-center tracking-[-0.45px]"
+        <View
           style={{
-            ...getNewsFontStyle('700'),
-            fontSize: scaleFont(26, fontScale),
-            lineHeight: scaleFont(32, fontScale),
-            marginBottom: Math.round(12 * fontScale),
+            width: 56,
+            height: 1,
+            backgroundColor: '#E7E5E4',
+            marginTop: Math.round((compact ? 12 : 16) * fontScale),
+          }}
+        />
+      </View>
+
+      {/* Middle Greeting + Story Count & Time */}
+      <View style={{ alignItems: 'center', width: '100%', maxWidth: 320 }}>
+        <Text
+          className="text-ink text-center tracking-[-0.35px]"
+          style={{
+            ...getNewsFontStyle('600'),
+            fontSize: scaleFont(24, fontScale),
+            lineHeight: scaleFont(30, fontScale),
+            marginBottom: Math.round(8 * fontScale),
           }}
         >
           Welcome curious reader!
         </Text>
 
         {storyCount > 0 ? (
-          <View style={{ alignItems: 'center' }}>
-            <Text
-              className="text-center"
-              style={{
-                ...getNewsFontStyle('400'),
-                fontSize: scaleFont(15.5, fontScale),
-                lineHeight: scaleFont(23, fontScale),
-                color: '#44403C',
-              }}
-            >
-              {estimateLine}
-            </Text>
-            <Text
-              className="text-center"
-              style={{
-                ...getNewsFontStyle('400'),
-                fontSize: scaleFont(15.5, fontScale),
-                lineHeight: scaleFont(23, fontScale),
-                color: '#0F766E',
-                marginTop: Math.round(3 * fontScale),
-              }}
-            >
-              No doomscrolling.
-            </Text>
-          </View>
-        ) : (
           <Text
             className="text-center"
             style={{
               ...getNewsFontStyle('400'),
               fontSize: scaleFont(15.5, fontScale),
               lineHeight: scaleFont(23, fontScale),
-              color: '#0F766E',
+              color: '#44403C',
             }}
           >
-            No doomscrolling.
+            {estimateLine}
           </Text>
-        )}
+        ) : null}
       </View>
 
-      {/* Center Swipe Up Cue */}
-      <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+      {/* Bottom Swipe Up Cue + Editor Credit */}
+      <View style={{ alignItems: 'center', gap: Math.round(10 * fontScale) }}>
         {onStart ? (
           <Pressable
             onPress={(e) => {
@@ -677,15 +736,12 @@ function EditionCoverContent({
         ) : (
           swipeCueContent
         )}
-      </View>
 
-      {/* Editor Credit Footer */}
-      <View style={{ alignItems: 'center' }}>
         <Text
           style={{
             ...sansStyle,
-            fontSize: scaleFont(12, fontScale),
-            color: '#57534E',
+            fontSize: scaleFont(11.5, fontScale),
+            color: '#78716C',
             textAlign: 'center',
           }}
         >
@@ -812,9 +868,11 @@ function useDeckCardPanGesture(
   cardIndex: number,
   panShared: DeckPanSharedState,
   frontScrollGesture?: ReturnType<typeof Gesture.Native>,
-  backScrollGesture?: ReturnType<typeof Gesture.Native>
+  backScrollGesture?: ReturnType<typeof Gesture.Native>,
+  onWebDragScroll?: (targetOffsetY: number) => void
 ) {
   const cardIndexSV = useSharedValue(cardIndex);
+  const startScrollOffsetSV = useSharedValue(0);
   useEffect(() => {
     cardIndexSV.set(cardIndex);
   }, [cardIndex, cardIndexSV]);
@@ -852,6 +910,8 @@ function useDeckCardPanGesture(
       );
     }
 
+    const isWeb = Platform.OS === 'web';
+
     return pan
       .minDistance(4)
       .onStart(() => {
@@ -860,6 +920,7 @@ function useDeckCardPanGesture(
         }
         isPullingPrev.set(false);
         dragModeSV.set(0);
+        startScrollOffsetSV.set(activeScrollOffsetSV.value);
       })
       .onUpdate((event) => {
         if (isAnimating.value || cardIndexSV.value !== activeIdxSV.value) {
@@ -890,6 +951,16 @@ function useDeckCardPanGesture(
         }
 
         if (dragModeSV.value === 2) {
+          if (isWeb && onWebDragScroll) {
+            const clampedY = Math.max(
+              0,
+              Math.min(
+                activeMaxScrollSV.value,
+                startScrollOffsetSV.value - event.translationY
+              )
+            );
+            runOnJS(onWebDragScroll)(clampedY);
+          }
           return;
         }
 
@@ -1144,7 +1215,14 @@ function useDeckCardPanGesture(
           translateY.set(withSpring(0, SPRING_CONFIG));
         }
       });
-  }, [backScrollGesture, cardIndexSV, frontScrollGesture, panShared]);
+  }, [
+    backScrollGesture,
+    cardIndexSV,
+    frontScrollGesture,
+    onWebDragScroll,
+    panShared,
+    startScrollOffsetSV,
+  ]);
 }
 
 function PanCardWrapper({
@@ -1461,6 +1539,8 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
   const backViewportHRef = useRef(0);
   const backContentHRef = useRef(0);
   const backScrollYRef = useRef(0);
+  const frontScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const backScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const imageTier = Math.max(baseImageTier, overflowTier) as 0 | 1 | 2;
   const isCover = article.id === '__ftue_welcome__';
@@ -1488,13 +1568,25 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
     activeScrollOffsetSV,
   ]);
 
+  const handleWebDragScroll = useCallback(
+    (targetOffsetY: number) => {
+      if (isFlippedSV.value) {
+        backScrollRef.current?.scrollTo({ y: targetOffsetY, animated: false });
+      } else {
+        frontScrollRef.current?.scrollTo({ y: targetOffsetY, animated: false });
+      }
+    },
+    [isFlippedSV]
+  );
+
   const frontScrollGesture = useMemo(() => Gesture.Native(), []);
   const backScrollGesture = useMemo(() => Gesture.Native(), []);
   const cardPanGesture = useDeckCardPanGesture(
     cardIndex,
     panShared,
     isCover ? undefined : frontScrollGesture,
-    isCover ? undefined : backScrollGesture
+    isCover ? undefined : backScrollGesture,
+    isCover ? undefined : handleWebDragScroll
   );
 
   const bannerFlipTapGesture = useMemo(
@@ -1641,10 +1733,10 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
   );
 
   const showingPhoto = Boolean(showImages && article.image_url && !imageLoadFailed);
-  const photoOverlayTags = showingPhoto && !activeTopic
-    ? getArticleTags(article).filter(
-        (tag) => !tag.includes('-') && !tag.includes('_')
-      )
+  const bannerOverlayTags = !activeTopic
+    ? getArticleTags(article)
+        .filter((tag) => !tag.includes('-') && !tag.includes('_'))
+        .slice(0, 3)
     : [];
   const bannerHeight = showingPhoto
     ? compact
@@ -1663,12 +1755,16 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
         ? 74
         : imageTier === 1
           ? 52
-          : 34
+          : bannerOverlayTags.length > 0
+            ? 42
+            : 34
       : imageTier === 0
         ? 92
         : imageTier === 1
           ? 64
-          : 40;
+          : bannerOverlayTags.length > 0
+            ? 46
+            : 40;
 
   const isLiked = currentVote === 'like';
   const isDisliked = currentVote === 'dislike';
@@ -1714,7 +1810,7 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
             )}
           </View>
         </GestureDetector>
-        {photoOverlayTags.length > 0 ? (
+        {bannerOverlayTags.length > 0 ? (
           <View
             pointerEvents="box-none"
             style={{
@@ -1728,7 +1824,7 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
               gap: 6,
             }}
           >
-            {photoOverlayTags.map((tag) => {
+            {bannerOverlayTags.map((tag) => {
               const pill = (
                 <View
                   style={{
@@ -1785,12 +1881,12 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
       <View style={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <GestureDetector gesture={frontScrollGesture}>
           <ScrollView
+            ref={frontScrollRef}
             style={{
               flex: 1,
               ...(Platform.OS === 'web'
                 ? ({
-                    touchAction:
-                      isActive && isFrontScrollable ? 'pan-y' : 'none',
+                    touchAction: 'none',
                   } as Record<string, unknown>)
                 : {}),
             }}
@@ -1803,6 +1899,13 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
             onTouchStart={() => {
               touchStartedInScrollSV.set(true);
             }}
+            {...(Platform.OS === 'web'
+              ? ({
+                  onPointerDown: () => {
+                    touchStartedInScrollSV.set(true);
+                  },
+                } as Record<string, unknown>)
+              : {})}
             onLayout={(e) =>
               handleFrontScrollViewportLayout(e.nativeEvent.layout.height)
             }
@@ -1826,7 +1929,7 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
                   fontScale={fontScale}
                   compact={compact}
                   activeTopic={activeTopic}
-                  hideTags={showingPhoto}
+                  hideTags={bannerOverlayTags.length > 0}
                   activePositionLabel={
                     activeTopic
                       ? `${Math.min(cardIndex + 1, totalArticles)} of ${totalArticles}`
@@ -2162,12 +2265,12 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
 
             <GestureDetector gesture={backScrollGesture}>
               <ScrollView
+                ref={backScrollRef}
                 style={{
                   flex: 1,
                   ...(Platform.OS === 'web'
                     ? ({
-                        touchAction:
-                          isActive && isBackScrollable ? 'pan-y' : 'none',
+                        touchAction: 'none',
                       } as Record<string, unknown>)
                     : {}),
                 }}
@@ -2180,6 +2283,13 @@ const ArticleDeckCard = memo(function ArticleDeckCard({
                 onTouchStart={() => {
                   touchStartedInScrollSV.set(true);
                 }}
+                {...(Platform.OS === 'web'
+                  ? ({
+                      onPointerDown: () => {
+                        touchStartedInScrollSV.set(true);
+                      },
+                    } as Record<string, unknown>)
+                  : {})}
                 onLayout={(e) =>
                   handleBackScrollViewportLayout(e.nativeEvent.layout.height)
                 }
