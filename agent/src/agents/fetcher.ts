@@ -260,7 +260,8 @@ export interface SelectionWithLogResult {
 export async function selectTopImpactStoriesWithLog(
   ai: GoogleGenAI,
   candidates: RawRssItem[],
-  policySettings?: PolicySettings
+  policySettings?: PolicySettings,
+  customInstruction?: string
 ): Promise<SelectionWithLogResult> {
   const maxPerTopic = policySettings?.max_per_topic ?? PIPELINE_CONFIG.maxPerTopic;
   const maxPerRegion = policySettings?.max_per_region ?? PIPELINE_CONFIG.maxPerRegion;
@@ -292,8 +293,11 @@ export async function selectTopImpactStoriesWithLog(
           'Important:',
           '- Do NOT stop early or filter out stories for topic, region, or Markets caps yourself — include all eligible high-impact stories in "picks" (up to 45) so our code can enforce those caps while filling 20 slots.',
           '- Tag market/stock-market update stories with topic "Markets".',
-          '- For each ranked story in "picks", return: index (integer), topic (short broad label, e.g. Politics, Economy, Markets, Climate, Conflict, Science, Health, Society, Disaster, Technology), region (short macro region: Asia, Europe, Middle East, Africa, Americas, Global), tags (array of 2 to 3 short specific tags combining topic + country/region + subject), sensitive (boolean: true if it involves war, disaster, death, or violence), and reason (1 concise sentence explaining why this story matters).',
+          '- For each ranked story in "picks", return: index (integer), topic (short broad label, e.g. Politics, Economy, Markets, Climate, Conflict, Science, Health, Society, Disaster, Technology), region (short macro region: Asia, Europe, Middle East, Africa, Americas, Global), tags (array of 2 to 3 short specific tags combining topic + country/region + subject), sensitive (boolean: true if it involves war, disaster, death, or violence), and reason (1-2 concise sentences explaining WHY this story was selected over other candidates—its global/regional stakes, who it affects, or multi-outlet prominence—not just a restatement of the headline).',
           '- Also return "skipped": up to 8 notable excluded candidates (index + short drop_reason such as "Child-safety exclusion", "Celebrity/sports/clickbait", or "Duplicate event").',
+          ...(customInstruction?.trim()
+            ? [`Editor run focus (still obey all safety exclusions): ${customInstruction.trim()}`]
+            : []),
           '',
           indexedList,
         ].join('\n'),
@@ -360,7 +364,9 @@ export async function selectTopImpactStoriesWithLog(
     let marketCount = 0;
     const selected: SelectedStory[] = [];
 
+    let llmRank = 0;
     for (const pick of parsed.picks || []) {
+      llmRank += 1;
       if (
         !Number.isInteger(pick.index) ||
         pick.index < 0 ||
@@ -407,8 +413,10 @@ export async function selectTopImpactStoriesWithLog(
 
       seenIndices.add(pick.index);
       if (isMarket) marketCount += 1;
-      topicCounts.set(topicKey, (topicCounts.get(topicKey) ?? 0) + 1);
-      regionCounts.set(regionKey, (regionCounts.get(regionKey) ?? 0) + 1);
+      const nextTopicSlot = (topicCounts.get(topicKey) ?? 0) + 1;
+      const nextRegionSlot = (regionCounts.get(regionKey) ?? 0) + 1;
+      topicCounts.set(topicKey, nextTopicSlot);
+      regionCounts.set(regionKey, nextRegionSlot);
 
       selected.push({
         ...candidate,
@@ -417,6 +425,17 @@ export async function selectTopImpactStoriesWithLog(
         tags: normalizeStoryTags(topic, region, pick.tags),
         sensitive: Boolean(pick.sensitive),
         reason: (pick.reason || 'High global impact.').trim(),
+        selection_meta: {
+          pickRank: selected.length + 1,
+          llmRank,
+          totalCandidates: sortedCandidates.length,
+          topicSlot: nextTopicSlot,
+          maxPerTopic,
+          regionSlot: nextRegionSlot,
+          maxPerRegion,
+          isMarket,
+          ...(isMarket ? { marketSlot: marketCount, maxMarketStories } : {}),
+        },
       });
 
       if (selected.length >= PIPELINE_CONFIG.targetArticles) {

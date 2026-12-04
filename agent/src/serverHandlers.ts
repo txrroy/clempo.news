@@ -10,6 +10,7 @@ import {
 } from './agents/fetcher';
 import { judgeArticle } from './agents/judge';
 import { summarizeArticle } from './agents/summarizer';
+import { PIPELINE_CONFIG } from './config';
 import {
   getExistingDedupeContext,
   initFirebaseAdmin,
@@ -605,6 +606,7 @@ export async function handlePipelineStream(
     const body = (req.body || {}) as {
       mode?: 'single-url' | 'edition';
       url?: string;
+      customInstruction?: string;
     };
 
     res.setHeader?.('Content-Type', 'text/event-stream');
@@ -677,10 +679,18 @@ export async function handlePipelineStream(
         count: 1,
         stories: [
           {
+            index: 0,
             title: extracted.title,
             source: extracted.source,
             sourceCount: 1,
+            sourceNames: extracted.source_names,
+            topic: extracted.topic,
+            region: extracted.region,
+            sensitive: extracted.sensitive,
             reason: extracted.reason,
+            usedFallbackSnippet: extracted.usedFallbackSnippet,
+            extractedChars: extracted.fullText.length,
+            url: extracted.link,
           },
         ],
       });
@@ -712,26 +722,44 @@ export async function handlePipelineStream(
       };
       sendEvent({
         type: 'agent1_progress',
+        rawHeadlinesCount: rssResult.rawHeadlinesCount,
+        mergedEventsCount: rawCandidates.length,
+        newCandidatesCount: candidates.length,
+        alreadySeenCount: rssStats.alreadySeenCount,
         message: `Scanned ${rssResult.rawHeadlinesCount} headlines → ${rawCandidates.length} unique events (${candidates.length} new). Selecting top stories...`,
       });
       const { selected: topStories, droppedCandidates } =
         await selectTopImpactStoriesWithLog(
           ai,
           candidates,
-          activePolicy.settings
+          activePolicy.settings,
+          body.customInstruction
         );
       rssStats.droppedCandidates = droppedCandidates;
-      const selected = topStories.slice(0, 2);
-      const rawTargets = await Promise.all(selected.map((s) => extractFullArticle(s)));
+      const rawTargets = await Promise.all(topStories.map((s) => extractFullArticle(s)));
       targets = rawTargets.filter((t) => !existing.urls.has(t.link));
       sendEvent({
         type: 'agent1_done',
         count: targets.length,
-        stories: targets.map((t) => ({
+        rawHeadlinesCount: rssResult.rawHeadlinesCount,
+        mergedEventsCount: rawCandidates.length,
+        newCandidatesCount: candidates.length,
+        alreadySeenCount: rssStats.alreadySeenCount,
+        droppedCandidates,
+        stories: targets.map((t, idx) => ({
+          index: idx,
           title: t.title,
           source: t.source,
           sourceCount: t.source_count,
+          sourceNames: t.source_names,
+          topic: t.topic,
+          region: t.region,
+          sensitive: t.sensitive,
           reason: t.reason,
+          usedFallbackSnippet: t.usedFallbackSnippet,
+          extractedChars: t.fullText.length,
+          url: t.link,
+          selectionMeta: t.selection_meta,
         })),
       });
     }
@@ -750,12 +778,16 @@ export async function handlePipelineStream(
 
       let summary = await summarizeArticle(ai, article, {
         policy: activePolicy,
+        ...(body.customInstruction?.trim()
+          ? { editorRedirect: body.customInstruction.trim() }
+          : {}),
       });
 
       if (!summary) {
         summarizerFailedCount += 1;
         sendEvent({
           type: 'error',
+          index: idx,
           message: `Agent 2 could not summarize "${article.title}".`,
         });
         continue;
@@ -766,6 +798,7 @@ export async function handlePipelineStream(
         index: idx,
         headline: summary.ai_headline,
         summary: summary.ai_summary,
+        explanation: summary.ai_explanation,
       });
 
       sendEvent({
@@ -828,6 +861,7 @@ export async function handlePipelineStream(
             index: idx,
             headline: summary.ai_headline,
             summary: summary.ai_summary,
+            explanation: summary.ai_explanation,
             isRetry: true,
           });
           judgment = await judgeArticle(ai, article, summary);
@@ -1033,6 +1067,7 @@ export async function handlePipelineStream(
       count: savedDrafts.length,
       stories: savedDrafts.map((d) => ({
         id: d.id,
+        originalUrl: d.original_url,
         headline: d.ai_headline,
         source: d.source_names?.[0] || d.topic || 'News',
         accuracy: d.scores?.accuracy ?? d.confidence_score,
@@ -1103,7 +1138,7 @@ Return ONLY valid JSON:
 }`;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: PIPELINE_CONFIG.geminiModel,
       contents: prompt,
       config: { responseMimeType: 'application/json' },
     });
@@ -1144,6 +1179,8 @@ export async function handleAgentChat(
     const body = (req.body || {}) as {
       agentId?: 'fetcher' | 'summarizer' | 'judge';
       message?: string;
+      history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+      context?: Record<string, unknown>;
     };
 
     if (!body.message?.trim()) {
@@ -1155,6 +1192,65 @@ export async function handleAgentChat(
     const ai = getGeminiClient();
     const activePolicy = await loadActivePolicy(db);
 
+    if (body.context) {
+      const historyLines = (body.history ?? [])
+        .slice(-8)
+        .map((m) => `${m.role === 'user' ? 'Editor' : 'Assistant'}: ${m.text}`)
+        .join('\n');
+
+      const contextJson = JSON.stringify(body.context).slice(0, 14_000);
+      const response = await ai.models.generateContent({
+        model: PIPELINE_CONFIG.geminiModel,
+        contents: `You are the Clempo Newsroom Collector Assistant helping a human editor inspect today's live multi-agent news collection run.
+Current active policy (${activePolicy.active_version}): reading level ${activePolicy.settings.reading_level}, ~${activePolicy.settings.target_summary_words} words, tone ${activePolicy.settings.tone}, max_per_topic ${activePolicy.settings.max_per_topic}, max_per_region ${activePolicy.settings.max_per_region}, max_market_stories ${activePolicy.settings.max_market_stories}.
+Tier 2 instructions: "${activePolicy.admin_instructions || 'None'}".
+
+Live collection run context (JSON):
+${contextJson}
+
+${historyLines ? `Recent conversation:\n${historyLines}\n` : ''}Editor's message: "${body.message.trim()}"
+
+Instructions:
+- Answer clearly and concisely using the actual stories, funnel counts, dropped candidates, processing steps, claims, and scores from the context above.
+- If the editor asks to re-collect / run collection again / collect a specific URL / re-collect with a specific focus or filter, set "action" to {"type":"recollect","mode":"edition"|"single-url","url":"optional url","customInstruction":"optional focus note"}. Otherwise omit "action" (or set null).
+
+Return ONLY valid JSON:
+{
+  "reply": "Concise, helpful answer (2-5 sentences or short bullets)",
+  "action": null | { "type": "recollect", "mode": "edition" | "single-url", "url": "optional", "customInstruction": "optional" }
+}`,
+        config: { responseMimeType: 'application/json' },
+      });
+
+      const parsed = JSON.parse(response.text || '{}') as {
+        reply?: string;
+        action?: {
+          type?: string;
+          mode?: 'edition' | 'single-url';
+          url?: string;
+          customInstruction?: string;
+        } | null;
+      };
+
+      res.status(200).json({
+        reply:
+          parsed.reply?.trim() ||
+          'I reviewed the current collection run. Let me know if you want to inspect a specific story or re-collect.',
+        action:
+          parsed.action?.type === 'recollect'
+            ? {
+                type: 'recollect',
+                mode: parsed.action.mode || 'edition',
+                ...(parsed.action.url ? { url: parsed.action.url } : {}),
+                ...(parsed.action.customInstruction
+                  ? { customInstruction: parsed.action.customInstruction }
+                  : {}),
+              }
+            : null,
+      });
+      return;
+    }
+
     const agentRoleMap = {
       fetcher: 'Agent 1 · RSS Fetcher (scans RSS feeds, clusters duplicate stories, picks top global impact events)',
       summarizer: 'Agent 2 · Grade-6 Summarizer (writes calm, neutral, G-rated summaries grounded in source text)',
@@ -1165,7 +1261,7 @@ export async function handleAgentChat(
       agentRoleMap[body.agentId || 'summarizer'] || agentRoleMap.summarizer;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: PIPELINE_CONFIG.geminiModel,
       contents: `You are ${roleDesc} for the Clempo newsroom.
 Current active policy (${activePolicy.active_version}): reading level ${activePolicy.settings.reading_level}, ~${activePolicy.settings.target_summary_words} words, tone ${activePolicy.settings.tone}.
 Tier 2 instructions: "${activePolicy.admin_instructions || 'None'}".

@@ -10,12 +10,26 @@ export interface RawRssItem {
   alternate_urls: string[];
 }
 
+export interface SelectionEvidence {
+  pickRank: number;
+  llmRank: number;
+  totalCandidates: number;
+  topicSlot: number;
+  maxPerTopic: number;
+  regionSlot: number;
+  maxPerRegion: number;
+  isMarket: boolean;
+  marketSlot?: number;
+  maxMarketStories?: number;
+}
+
 export interface SelectedStory extends RawRssItem {
   topic: string;
   region: string;
   tags: string[];
   sensitive: boolean;
   reason: string;
+  selection_meta?: SelectionEvidence;
 }
 
 export interface FetchedArticle extends SelectedStory {

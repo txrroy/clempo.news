@@ -347,6 +347,8 @@ export default function AdminDashboardScreen() {
       <NewsCollectorDrawerV3
         visible={collectorOpen}
         getIdToken={getIdToken}
+        initialArticles={editionArticles}
+        latestRunLog={latestRunLog}
         onClose={() => setCollectorOpen(false)}
         onOpenArticle={(id) => {
           setCollectorOpen(false);

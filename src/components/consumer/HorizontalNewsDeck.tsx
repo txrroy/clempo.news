@@ -47,7 +47,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, G, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
 import { BookmarkIcon } from './BookmarkIcon';
 import { ThumbIcon } from './ThumbIcon';
 import { CoverPatternArt, TopicPatternBanner } from './TopicPatternBanner';
@@ -558,14 +558,9 @@ function EditionCoverCard({
             alignItems: 'center',
             justifyContent: 'center',
             paddingVertical: 12,
-            ...(Platform.OS === 'web'
-              ? ({ mixBlendMode: 'multiply' } as Record<string, unknown>)
-              : {}),
           }}
         >
-          <Image
-            source={require('@/assets/images/clempo-logo.png')}
-            contentFit="contain"
+          <View
             style={{
               width: compact ? 104 : 124,
               height: compact ? 104 : 124,
@@ -573,7 +568,36 @@ function EditionCoverCard({
               maxHeight: '100%',
               opacity: 0.78,
             }}
-          />
+          >
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 845 1000"
+              preserveAspectRatio="xMidYMid meet"
+              accessibilityLabel="Clempo logo"
+            >
+              {/* Orange back wings and beak */}
+              <G fill="#E39223">
+                <Polygon points="72,8 508,358 132,148" />
+                <Polygon points="410,736 236,846 234,992" />
+                <Polygon points="688,282 836,387 678,388" />
+              </G>
+              {/* Teal front wings and head */}
+              <G fill="#14505C" stroke="#14505C" strokeWidth={1.5} strokeLinejoin="round">
+                <Polygon points="5,80 508,360 305,580" />
+                <Polygon points="530,388 688,282 678,388 648,584" />
+                <Polygon points="305,580 648,584 95,928" />
+              </G>
+              {/* Dark teal body fold */}
+              <Polygon
+                points="508,360 530,388 648,584 305,580"
+                fill="#0F3D47"
+                stroke="#0F3D47"
+                strokeWidth={1.5}
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </View>
         </View>
 
         {/* Lower Metadata Block: Story count, read time & review credit */}
